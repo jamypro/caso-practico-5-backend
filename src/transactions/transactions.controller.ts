@@ -7,6 +7,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -40,6 +41,7 @@ export class TransactionsController {
   constructor(private readonly transactionsService: TransactionsService) {}
 
   @Post('deposito')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Rol.ADMIN)
   @ApiOperation({ summary: 'Depositar dinero a una cuenta (solo ADMIN)' })
@@ -59,6 +61,7 @@ export class TransactionsController {
   }
 
   @Post('retiro')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Rol.USUARIO)
   @ApiOperation({ summary: 'Retirar dinero de la cuenta propia (solo USUARIO)' })
@@ -78,6 +81,7 @@ export class TransactionsController {
   }
 
   @Post('transferencia')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Transferir dinero a otra cuenta (autenticado)' })
   @ApiCreatedResponse({

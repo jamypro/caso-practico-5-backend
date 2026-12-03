@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import {
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Min,
   validateSync,
@@ -56,6 +57,10 @@ export class EnvVariables {
   @IsInt()
   @Min(1)
   THROTTLE_LIMIT: number;
+
+  @IsOptional()
+  @IsString()
+  TRUST_PROXY?: string;
 
   @IsString()
   @IsNotEmpty()
