@@ -4,11 +4,17 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { corsOrigins } from './config/cors.config';
+import { trustProxySetting } from './config/trust-proxy.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   const configService = app.get(ConfigService);
+
+  const trustProxy = trustProxySetting(configService.get<string>('TRUST_PROXY'));
+  if (trustProxy !== undefined) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
+  }
 
   app.useGlobalPipes(
     new ValidationPipe({

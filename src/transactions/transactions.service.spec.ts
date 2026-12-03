@@ -186,6 +186,24 @@ describe('TransactionsService', () => {
 
       expect(accountRepo.findOne).not.toHaveBeenCalled();
     });
+
+    it('lanza 400 si el monto es cero', async () => {
+      await expect(
+        service.depositar(1, { numeroCuenta: '2222222222', monto: 0 }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(accountRepo.findOne).not.toHaveBeenCalled();
+      expect(transactionRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('lanza 400 si el monto es negativo', async () => {
+      await expect(
+        service.depositar(1, { numeroCuenta: '2222222222', monto: -100 }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(accountRepo.findOne).not.toHaveBeenCalled();
+      expect(transactionRepo.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('retirar', () => {
