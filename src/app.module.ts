@@ -9,6 +9,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { validate } from './config/env.validation';
 import { JwtStrategy } from './common/guards/jwt.strategy';
+import { AccountsModule } from './accounts/accounts.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { JwtStrategy } from './common/guards/jwt.strategy';
         },
       }),
     }),
+    AccountsModule,
   ],
   controllers: [AppController],
   providers: [AppService, JwtStrategy],
