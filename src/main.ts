@@ -5,13 +5,19 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { corsOrigins } from './config/cors.config';
 import { trustProxySetting } from './config/trust-proxy.config';
+import { SocketIoAdapter } from './websockets/socket-io.adapter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   const configService = app.get(ConfigService);
 
-  const trustProxy = trustProxySetting(configService.get<string>('TRUST_PROXY'));
+  // WebSockets (RF-01 / RF-02): misma lista de orígenes CORS que la API REST.
+  app.useWebSocketAdapter(new SocketIoAdapter(app, configService));
+
+  const trustProxy = trustProxySetting(
+    configService.get<string>('TRUST_PROXY'),
+  );
   if (trustProxy !== undefined) {
     app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
   }
