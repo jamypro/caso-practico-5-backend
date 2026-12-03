@@ -11,6 +11,7 @@ import { validate } from './config/env.validation';
 import { JwtStrategy } from './common/guards/jwt.strategy';
 import { AccountsModule } from './accounts/accounts.module';
 import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { AuthModule } from './auth/auth.module';
     }),
     AccountsModule,
     AuthModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService, JwtStrategy],
