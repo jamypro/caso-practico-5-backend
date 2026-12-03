@@ -16,6 +16,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { WebsocketsModule } from './websockets/websockets.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { WebsocketsModule } from './websockets/websockets.module';
     UsersModule,
     TransactionsModule,
     WebsocketsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [
