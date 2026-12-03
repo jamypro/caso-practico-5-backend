@@ -1,10 +1,19 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -16,7 +25,10 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import type { UsuarioActual } from '../common/interfaces/usuario-actual.interface';
 import { DepositoDto } from './dto/deposito.dto';
+import { HistorialResponseDto } from './dto/historial-response.dto';
+import { PaginacionDto } from './dto/paginacion.dto';
 import { RetiroDto } from './dto/retiro.dto';
+import { TransaccionDetalleDto } from './dto/transaccion-detalle.dto';
 import { TransaccionResponseDto } from './dto/transaccion-response.dto';
 import { TransferenciaDto } from './dto/transferencia.dto';
 import { TransactionsService } from './transactions.service';
@@ -82,5 +94,51 @@ export class TransactionsController {
     @CurrentUser() user: UsuarioActual,
   ): Promise<TransaccionResponseDto> {
     return this.transactionsService.transferir(user.userId, dto);
+  }
+
+  @Get('historial')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Historial de movimientos propios (paginado, fecha descendente)',
+  })
+  @ApiOkResponse({
+    type: HistorialResponseDto,
+    description: 'Movimientos donde la cuenta del usuario es origen o destino',
+  })
+  @ApiBadRequestResponse({ description: 'Parámetros de paginación inválidos' })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido' })
+  @ApiNotFoundResponse({ description: 'No existe una cuenta para este usuario' })
+  historial(
+    @CurrentUser() user: UsuarioActual,
+    @Query() paginacion: PaginacionDto,
+  ): Promise<HistorialResponseDto> {
+    return this.transactionsService.historial(
+      user.userId,
+      paginacion.page,
+      paginacion.limit,
+    );
+  }
+
+  @Get(':referencia')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Obtener un comprobante por su referencia' })
+  @ApiOkResponse({
+    type: TransaccionDetalleDto,
+    description: 'Detalle del comprobante (participante o ADMIN)',
+  })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido' })
+  @ApiForbiddenResponse({
+    description: 'No participa en la transacción y no es ADMIN',
+  })
+  @ApiNotFoundResponse({ description: 'Comprobante no encontrado' })
+  obtenerComprobante(
+    @Param('referencia') referencia: string,
+    @CurrentUser() user: UsuarioActual,
+  ): Promise<TransaccionDetalleDto> {
+    return this.transactionsService.obtenerComprobante(
+      user.userId,
+      user.rol,
+      referencia,
+    );
   }
 }

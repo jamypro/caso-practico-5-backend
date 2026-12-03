@@ -1,12 +1,15 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Account } from '../accounts/account.entity';
+import { Rol } from '../common/enums/rol.enum';
 import { TipoTransaccion } from '../common/enums/tipo-transaccion.enum';
 import {
   ParticipanteTransaccion,
@@ -17,7 +20,9 @@ import { ReferenciaGenerator } from '../common/utils/referencia.generator';
 import { generarReferenciaUnica } from '../common/utils/referencia-unica';
 import { User } from '../users/user.entity';
 import { DepositoDto } from './dto/deposito.dto';
+import { HistorialResponseDto } from './dto/historial-response.dto';
 import { RetiroDto } from './dto/retiro.dto';
+import { TransaccionDetalleDto } from './dto/transaccion-detalle.dto';
 import { TransaccionResponseDto } from './dto/transaccion-response.dto';
 import { TransferenciaDto } from './dto/transferencia.dto';
 import { Transaction } from './transaction.entity';
@@ -30,6 +35,10 @@ export class TransactionsService {
     private readonly dataSource: DataSource,
     private readonly referenciaGenerator: ReferenciaGenerator,
     private readonly eventEmitter: EventEmitter2,
+    @InjectRepository(Transaction)
+    private readonly transactionsRepository: Repository<Transaction>,
+    @InjectRepository(Account)
+    private readonly accountsRepository: Repository<Account>,
   ) {}
 
   /** Depósito (ADMIN): suma al saldo de la cuenta destino. */
@@ -321,6 +330,75 @@ export class TransactionsService {
     return respuesta;
   }
 
+  /** Historial paginado: solo movimientos donde la cuenta del usuario es origen o destino. */
+  async historial(
+    userId: number,
+    page: number,
+    limit: number,
+  ): Promise<HistorialResponseDto> {
+    const cuenta = await this.accountsRepository.findOne({
+      where: { user: { id: userId } },
+    });
+
+    if (!cuenta) {
+      throw new NotFoundException('No existe una cuenta para este usuario');
+    }
+
+    const [transacciones, total] = await this.transactionsRepository
+      .createQueryBuilder('t')
+      .leftJoinAndSelect('t.cuentaOrigen', 'cuentaOrigen')
+      .leftJoinAndSelect('t.cuentaDestino', 'cuentaDestino')
+      .where(
+        't.cuenta_origen_id = :cuentaId OR t.cuenta_destino_id = :cuentaId',
+        { cuentaId: cuenta.id },
+      )
+      .orderBy('t.fecha', 'DESC')
+      .addOrderBy('t.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      data: transacciones.map((transaccion) => this.toDetalle(transaccion)),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  /** Comprobante por referencia: solo si el usuario participa o es ADMIN. */
+  async obtenerComprobante(
+    userId: number,
+    rol: Rol,
+    referencia: string,
+  ): Promise<TransaccionDetalleDto> {
+    const transaccion = await this.transactionsRepository.findOne({
+      where: { referencia },
+      relations: { cuentaOrigen: true, cuentaDestino: true },
+    });
+
+    if (!transaccion) {
+      throw new NotFoundException('Comprobante no encontrado');
+    }
+
+    if (rol !== Rol.ADMIN) {
+      const cuenta = await this.accountsRepository.findOne({
+        where: { user: { id: userId } },
+      });
+
+      const participa =
+        cuenta !== null &&
+        (transaccion.cuentaOrigenId === cuenta.id ||
+          transaccion.cuentaDestinoId === cuenta.id);
+
+      if (!participa) {
+        throw new ForbiddenException('No tienes acceso a este comprobante');
+      }
+    }
+
+    return this.toDetalle(transaccion);
+  }
+
   /** Bloquea cuentas por id en orden ascendente, evitando deadlocks cruzados. */
   private async bloquearCuentasEnOrden(
     accounts: Repository<Account>,
@@ -391,6 +469,19 @@ export class TransactionsService {
     const enteros = Math.floor(absoluto / 100);
     const decimales = (absoluto % 100).toString().padStart(2, '0');
     return `${signo}${enteros}.${decimales}`;
+  }
+
+  private toDetalle(transaccion: Transaction): TransaccionDetalleDto {
+    return {
+      referencia: transaccion.referencia,
+      tipo: transaccion.tipo,
+      monto: transaccion.monto,
+      fecha: transaccion.fecha,
+      numeroCuentaOrigen: transaccion.cuentaOrigen?.numeroCuenta ?? null,
+      numeroCuentaDestino: transaccion.cuentaDestino?.numeroCuenta ?? null,
+      saldoOrigenResultante: transaccion.saldoOrigenResultante,
+      saldoDestinoResultante: transaccion.saldoDestinoResultante,
+    };
   }
 
   private participante(

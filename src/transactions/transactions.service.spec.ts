@@ -1,8 +1,14 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Account } from '../accounts/account.entity';
+import { Rol } from '../common/enums/rol.enum';
 import { TipoTransaccion } from '../common/enums/tipo-transaccion.enum';
 import { TRANSACCION_COMPLETADA } from '../common/events/eventos';
 import { ReferenciaGenerator } from '../common/utils/referencia.generator';
@@ -23,6 +29,11 @@ describe('TransactionsService', () => {
     save: jest.Mock;
   };
   let userRepo: { findOne: jest.Mock };
+  let accountsRepositoryMock: { findOne: jest.Mock };
+  let transactionsRepositoryMock: {
+    findOne: jest.Mock;
+    createQueryBuilder: jest.Mock;
+  };
   let queryRunner: {
     connect: jest.Mock;
     startTransaction: jest.Mock;
@@ -39,6 +50,12 @@ describe('TransactionsService', () => {
     accountRepo = { findOne: jest.fn(), save: jest.fn() };
     transactionRepo = { findOne: jest.fn(), create: jest.fn(), save: jest.fn() };
     userRepo = { findOne: jest.fn() };
+
+    accountsRepositoryMock = { findOne: jest.fn() };
+    transactionsRepositoryMock = {
+      findOne: jest.fn(),
+      createQueryBuilder: jest.fn(),
+    };
 
     queryRunner = {
       connect: jest.fn().mockResolvedValue(undefined),
@@ -79,6 +96,14 @@ describe('TransactionsService', () => {
           useValue: { generar: jest.fn().mockReturnValue('PF-2026-000001') },
         },
         { provide: EventEmitter2, useValue: eventEmitter },
+        {
+          provide: getRepositoryToken(Transaction),
+          useValue: transactionsRepositoryMock,
+        },
+        {
+          provide: getRepositoryToken(Account),
+          useValue: accountsRepositoryMock,
+        },
       ],
     }).compile();
 
@@ -364,6 +389,128 @@ describe('TransactionsService', () => {
 
       expect(transactionRepo.save).not.toHaveBeenCalled();
       expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('historial', () => {
+    it('devuelve solo los movimientos donde la cuenta del usuario participa, paginados', async () => {
+      accountsRepositoryMock.findOne.mockResolvedValue({
+        id: 5,
+        userId: 7,
+        numeroCuenta: '1111111111',
+      });
+
+      const transaccion = {
+        referencia: 'PF-2026-000001',
+        tipo: TipoTransaccion.TRANSFERENCIA,
+        monto: 500,
+        fecha: FECHA,
+        cuentaOrigen: { numeroCuenta: '1111111111' },
+        cuentaDestino: { numeroCuenta: '2222222222' },
+        saldoOrigenResultante: 1500,
+        saldoDestinoResultante: 1500,
+      };
+
+      const qb = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[transaccion], 1]),
+      };
+      transactionsRepositoryMock.createQueryBuilder.mockReturnValue(qb);
+
+      const resultado = await service.historial(7, 1, 10);
+
+      expect(resultado).toEqual({
+        data: [
+          expect.objectContaining({
+            referencia: 'PF-2026-000001',
+            numeroCuentaOrigen: '1111111111',
+            numeroCuentaDestino: '2222222222',
+          }),
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+      });
+
+      expect(qb.where).toHaveBeenCalledWith(
+        't.cuenta_origen_id = :cuentaId OR t.cuenta_destino_id = :cuentaId',
+        { cuentaId: 5 },
+      );
+      expect(qb.orderBy).toHaveBeenCalledWith('t.fecha', 'DESC');
+      expect(qb.skip).toHaveBeenCalledWith(0);
+      expect(qb.take).toHaveBeenCalledWith(10);
+    });
+
+    it('lanza 404 si el usuario no tiene cuenta', async () => {
+      accountsRepositoryMock.findOne.mockResolvedValue(null);
+
+      await expect(service.historial(7, 1, 10)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('obtenerComprobante', () => {
+    const transaccion = {
+      referencia: 'PF-2026-000001',
+      tipo: TipoTransaccion.TRANSFERENCIA,
+      monto: 500,
+      fecha: FECHA,
+      cuentaOrigenId: 5,
+      cuentaDestinoId: 2,
+      cuentaOrigen: { numeroCuenta: '1111111111' },
+      cuentaDestino: { numeroCuenta: '2222222222' },
+      saldoOrigenResultante: 1500,
+      saldoDestinoResultante: 1500,
+    };
+
+    it('devuelve el comprobante si el usuario participa como origen', async () => {
+      transactionsRepositoryMock.findOne.mockResolvedValue(transaccion);
+      accountsRepositoryMock.findOne.mockResolvedValue({ id: 5, userId: 7 });
+
+      const resultado = await service.obtenerComprobante(
+        7,
+        Rol.USUARIO,
+        'PF-2026-000001',
+      );
+
+      expect(resultado.referencia).toBe('PF-2026-000001');
+      expect(resultado.numeroCuentaOrigen).toBe('1111111111');
+    });
+
+    it('lanza 403 si el usuario no participa y no es ADMIN', async () => {
+      transactionsRepositoryMock.findOne.mockResolvedValue(transaccion);
+      accountsRepositoryMock.findOne.mockResolvedValue({ id: 99, userId: 7 });
+
+      await expect(
+        service.obtenerComprobante(7, Rol.USUARIO, 'PF-2026-000001'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('permite el acceso a un ADMIN aunque no participe', async () => {
+      transactionsRepositoryMock.findOne.mockResolvedValue(transaccion);
+
+      const resultado = await service.obtenerComprobante(
+        1,
+        Rol.ADMIN,
+        'PF-2026-000001',
+      );
+
+      expect(resultado.referencia).toBe('PF-2026-000001');
+      expect(accountsRepositoryMock.findOne).not.toHaveBeenCalled();
+    });
+
+    it('lanza 404 si la referencia no existe', async () => {
+      transactionsRepositoryMock.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.obtenerComprobante(7, Rol.USUARIO, 'PF-2026-999999'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
