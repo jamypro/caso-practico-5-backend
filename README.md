@@ -1,132 +1,249 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# PayFlow — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST + WebSockets + correos transaccionales de una billetera digital.
+Backend construido con **NestJS + TypeORM + MySQL 8**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+- **Alcance:** solo backend.
+- **Idioma del dominio:** español (`nombre`, `saldo`, `monto`, `referencia`).
+- **Documentación interactiva:** Swagger en `http://localhost:3000/api/docs`.
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## 1. Stack
 
-## Project setup
+| Área | Herramienta |
+|---|---|
+| Framework | NestJS 12 (`@nestjs/core`, `@nestjs/common`, `@nestjs/config`) |
+| Base de datos | MySQL 8, TypeORM (`synchronize: false`, solo migraciones) |
+| Autenticación | JWT (`@nestjs/jwt`, `passport-jwt`) + `bcrypt` |
+| Validación | `class-validator` + `class-transformer` |
+| Documentación | `@nestjs/swagger` |
+| Rate limiting | `@nestjs/throttler` |
+| WebSockets | `@nestjs/websockets` + `socket.io` |
+| Eventos internos | `@nestjs/event-emitter` |
+| Correo | `nodemailer` (plantillas HTML con estilos en línea) |
+| Pruebas | Jest + Supertest |
 
-```bash
-$ npm install
-```
+---
 
-## Compile and run the project
+## 2. Requisitos previos
 
-```bash
-# development
-$ npm run start
+- **Node.js 20+** y **npm**.
+- **Docker** (o un MySQL 8 accesible por red).
 
-# watch mode
-$ npm run start:dev
+---
 
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
+## 3. Instalación en 10 minutos
 
 ```bash
-# unit tests
-$ npm run test
+# 1. Clonar y entrar al proyecto
+git clone https://github.com/jamypro/caso-practico-5-backend.git
+cd caso-practico-5-backend
 
-# e2e tests
-$ npm run test:e2e
+# 2. Crear el archivo de entorno a partir del ejemplo
+cp .env.example .env          # Windows: copy .env.example .env
 
-# test coverage
-$ npm run test:cov
+# 3. Levantar MySQL 8 con Docker
+docker compose up -d
+
+# 4. Instalar dependencias
+npm install
+
+# 5. Aplicar migraciones (crea users, accounts y transactions)
+npm run migration:run
+
+# 6. Arrancar la API en modo desarrollo
+npm run start:dev
 ```
 
-## Deployment
+7. Abre **Swagger** en <http://localhost:3000/api/docs> y prueba los endpoints.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+> **Nota:** las variables `SMTP_*` pueden quedar con los valores de ejemplo del
+> `.env.example` para desarrollo local. La app arranca igual; si el envío de
+> correo falla, el error queda en los logs y **nunca** revierte una operación.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+---
+
+## 4. Variables de entorno (`.env`)
+
+Ningún `.env` real se sube al repositorio; solo `.env.example`. El esquema se
+valida al arrancar (`src/config/env.validation.ts`): si falta una variable, la
+app falla con un error claro.
+
+| Variable | Descripción | Ejemplo |
+|---|---|---|
+| `PORT` | Puerto HTTP de la API | `3000` |
+| `DB_HOST` | Host de MySQL | `localhost` |
+| `DB_PORT` | Puerto de MySQL | `3306` |
+| `DB_USER` | Usuario de MySQL | `payflow` |
+| `DB_PASSWORD` | Contraseña de MySQL | `change_me` |
+| `DB_NAME` | Base de datos | `payflow` |
+| `JWT_SECRET` | Secreto para firmar JWT | `change_me_long_random_string` |
+| `JWT_EXPIRES_IN` | Vida del token | `1h` |
+| `CORS_ORIGIN` | Orígenes permitidos, separados por coma | `http://localhost:5173,...` |
+| `THROTTLE_TTL` | Ventana del rate limiting (ms) | `60000` |
+| `THROTTLE_LIMIT` | Límite global de peticiones por ventana | `60` |
+| `TRUST_PROXY` | *(opcional)* confianza en `X-Forwarded-For` (`true`, `false`, `1`, `2`, subredes) | *(vacío)* |
+| `SMTP_HOST` | Host SMTP | `smtp.example.com` |
+| `SMTP_PORT` | Puerto SMTP | `587` |
+| `SMTP_USER` | Usuario SMTP | `usuario` |
+| `SMTP_PASS` | Contraseña SMTP | `clave` |
+| `MAIL_FROM` | Remitente de los correos | `"PayFlow <no-reply@payflow.example>"` |
+
+---
+
+## 5. Scripts
+
+| Script | Descripción |
+|---|---|
+| `npm run start` | Compila y arranca |
+| `npm run start:dev` | Arranca en modo watch (desarrollo) |
+| `npm run start:debug` | Arranca con debugger |
+| `npm run start:prod` | Ejecuta el build de producción (`dist/main`) |
+| `npm run build` | Compila con `nest build` |
+| `npm run lint` | ESLint sobre `src` y `test` |
+| `npm run format` | Prettier sobre `src` y `test` |
+| `npm run migration:generate` | Genera una migración nueva (`-- <nombre>`) |
+| `npm run migration:run` | Aplica migraciones pendientes |
+| `npm run migration:revert` | Revierte la última migración |
+| `npm run test` | Tests unitarios |
+| `npm run test:e2e` | Tests end-to-end |
+| `npm run test:cov` | Tests con cobertura |
+| `npm run test:watch` | Tests en modo watch |
+
+---
+
+## 6. Endpoints
+
+Todos los endpoints están documentados en Swagger con `@ApiTags` y, cuando
+aplican, `@ApiBearerAuth`.
+
+| Módulo | Método y ruta | Acceso | Rate limit | Notas |
+|---|---|---|---|---|
+| Auth | `POST /auth/register` | Público | — | Crea usuario (rol USUARIO) y su cuenta en la misma transacción |
+| Auth | `POST /auth/login` | Público | 5/min | Devuelve JWT `{ sub, email, rol }` |
+| Users | `GET /users/me` | Autenticado | — | Perfil propio |
+| Users | `GET /users` | ADMIN | — | Listado general |
+| Users | `PATCH /users/:id/rol` | ADMIN | — | Asignar `ADMIN` / `USUARIO` |
+| Accounts | `GET /accounts/me` | Autenticado | — | Saldo y número de cuenta propios |
+| Accounts | `GET /accounts` | ADMIN | — | Listado administrativo |
+| Transactions | `POST /transactions/deposito` | ADMIN | 10/min | Depósito a una cuenta por `numeroCuenta` |
+| Transactions | `POST /transactions/retiro` | USUARIO | 10/min | Retiro de la cuenta propia |
+| Transactions | `POST /transactions/transferencia` | Autenticado | 10/min | Transferencia entre cuentas |
+| Transactions | `GET /transactions/historial` | Autenticado | — | Historial paginado (`?page=&limit=`), solo movimientos propios |
+| Transactions | `GET /transactions/:referencia` | Autenticado | — | Comprobante (solo participantes o ADMIN) |
+
+**Códigos de error:** `400` (validación, fondos insuficientes, monto ≤ 0,
+auto-transferencia), `401` (token ausente/inválido), `403` (rol insuficiente),
+`404` (cuenta/usuario/comprobante inexistente), `409` (email duplicado),
+`429` (límite excedido).
+
+---
+
+## 7. WebSockets (tiempo real)
+
+- **Handshake:** el cliente envía el JWT en `socket.handshake.auth.token`.
+  El gateway lo verifica con `JwtService`.
+- **Salas privadas:** cada usuario se une a `user_{userId}`. La sala sale
+  **solo** del `sub` del token: ningún cliente puede unirse a salas ajenas.
+- **CORS:** el gateway aplica la misma lista de `CORS_ORIGIN` que la API REST.
+
+| Evento | Dirección | Cuándo se emite |
+|---|---|---|
+| `saldo_actualizado` | Servidor → sala `user_{destino}` | Tras el COMMIT de un **depósito** o **transferencia**, solo al titular de la cuenta destino |
+| `error_autorizacion` | Servidor → socket | Handshake con token ausente, inválido o expirado (antes de desconectar) |
+
+Payload de `saldo_actualizado`:
+
+```json
+{
+  "tipo": "TRANSFERENCIA",
+  "monto": "50000.00",
+  "referencia": "PF-2026-482913",
+  "nuevoSaldo": "150000.00",
+  "fecha": "2026-12-02T10:00:00.000Z"
+}
+```
+
+> Los montos viajan como `string` para no perder precisión (nunca `float`).
+
+---
+
+## 8. Decisiones de diseño
+
+### Formato de referencia
+`PF-<año actual>-<6 dígitos aleatorios>` (ej. `PF-2026-482913`).
+- Se usa el **año actual** (no un `2026` fijo) para que no quede desfasado.
+- Los 6 dígitos son aleatorios. Ante colisión con el `UNIQUE`, se reintenta
+  (máximo 10 intentos); el `UNIQUE` sobre `referencia` es la última defensa.
+
+### Número de cuenta
+10 dígitos aleatorios en el rango `1.000.000.000`–`9.999.999.999` (ej. `3182947561`).
+La colisión contra el `UNIQUE` se resuelve con reintento (máximo 5 intentos).
+
+### Comprobante por correo (emisor y receptor)
+Decisión del equipo: en una **transferencia** se envía comprobante **al emisor y
+al receptor**, cada uno con su saldo resultante. En **depósito** va al titular de
+la cuenta destino; en **retiro** va al titular de la cuenta origen.
+
+### Eventos que emiten sockets
+Solo se notifica en tiempo real **al destinatario** de una operación con cuenta
+destino (depósito y transferencia), en su sala privada `user_{userId}`. El retiro
+no emite socket (el usuario recibe su saldo en la respuesta HTTP). Ningún evento
+se envía a terceros.
+
+---
+
+## 9. Reglas no negociables (resumen)
+
+1. Depósitos, retiros y transferencias corren dentro de una transacción MySQL
+   (`QueryRunner` con `SELECT ... FOR UPDATE` y orden de bloqueo por `id`).
+2. Correos y WebSockets se disparan **después del COMMIT** vía
+   `@nestjs/event-emitter`; un fallo de SMTP/Socket.io no revierte nada.
+3. Solo correos de bienvenida y comprobantes (sin OTP ni recuperación).
+4. Dinero en `DECIMAL(15,2)`, operado internamente en centavos enteros.
+5. Operación rechazada = nada en `transactions` y ningún correo.
+6. `synchronize: false`; solo migraciones.
+7. El campo `password` nunca se devuelve en respuestas.
+8. Todo endpoint documentado en Swagger y con al menos una prueba automatizada.
+
+---
+
+## 10. Pruebas
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run test      # unitarias
+npm run test:e2e  # end-to-end (registro → login → depósito → transferencia → comprobante)
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Cobertura destacada: fondos insuficientes, monto negativo, auto-transferencia,
+atomicidad (rollback), concurrencia (sin saldo negativo), rate limiting (429),
+CORS, handshake de WebSockets y envío de correos (bienvenida y comprobante).
 
-## Observability
+---
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+## 11. Estructura
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
+```
+src/
+├── main.ts                  # CORS, ValidationPipe global, Swagger, adaptador Socket.io
+├── app.module.ts            # Throttler, TypeORM, módulos, guard global
+├── config/                  # Validación de entorno, CORS, trust proxy
+├── common/                  # decorators, guards, enums, eventos, utils
+├── auth/                    # registro, login (RF-01 handshake se apoya en su JWT)
+├── users/                   # perfil, listado, asignación de roles
+├── accounts/                # billetera, saldo, listado admin
+├── transactions/            # depósito, retiro, transferencia, historial
+├── websockets/              # gateway Socket.io, salas user_{userId}
+├── notifications/           # Nodemailer, plantillas HTML, listeners
+│   └── templates/
+└── database/
+    └── migrations/
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+---
 
-Or do it by hand:
+## 12. Equipo
 
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Jaider Ronaldo Martinez Obando · Andrea Ortiz Mayoral · Jeison Andres Males ·
+Jefferson Andres Claros Muñoz — Docente: Samir Alegría.
