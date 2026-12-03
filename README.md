@@ -52,11 +52,18 @@ npm install
 # 5. Aplicar migraciones (crea users, accounts y transactions)
 npm run migration:run
 
-# 6. Arrancar la API en modo desarrollo
+# 6. Crear el usuario ADMIN inicial (para depósitos y rutas de ADMIN)
+npm run seed
+
+# 7. Arrancar la API en modo desarrollo
 npm run start:dev
 ```
 
-7. Abre **Swagger** en <http://localhost:3000/api/docs> y prueba los endpoints.
+8. Abre **Swagger** en <http://localhost:3000/api/docs> y prueba los endpoints.
+
+> **Admin inicial:** `npm run seed` crea un ADMIN idempotente con
+> `admin@payflow.com` / `admin123` (salvo que lo cambies en `.env`). Con ese
+> login obtienes un JWT con `rol: ADMIN` para el depósito y las rutas de ADMIN.
 
 > **Nota:** las variables `SMTP_*` pueden quedar con los valores de ejemplo del
 > `.env.example` para desarrollo local. La app arranca igual; si el envío de
@@ -89,6 +96,9 @@ app falla con un error claro.
 | `SMTP_USER` | Usuario SMTP | `usuario` |
 | `SMTP_PASS` | Contraseña SMTP | `clave` |
 | `MAIL_FROM` | Remitente de los correos | `"PayFlow <no-reply@payflow.example>"` |
+| `ADMIN_NOMBRE` | *(opcional)* Nombre del ADMIN inicial del seed | `Administrador` |
+| `ADMIN_EMAIL` | *(opcional)* Email del ADMIN inicial del seed | `admin@payflow.com` |
+| `ADMIN_PASSWORD` | *(opcional)* Contraseña del ADMIN inicial del seed | `admin123` |
 
 ---
 
@@ -106,6 +116,7 @@ app falla con un error claro.
 | `npm run migration:generate` | Genera una migración nueva (`-- <nombre>`) |
 | `npm run migration:run` | Aplica migraciones pendientes |
 | `npm run migration:revert` | Revierte la última migración |
+| `npm run seed` | Crea el usuario ADMIN inicial (idempotente) |
 | `npm run test` | Tests unitarios |
 | `npm run test:e2e` | Tests end-to-end |
 | `npm run test:cov` | Tests con cobertura |
