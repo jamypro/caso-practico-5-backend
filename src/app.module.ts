@@ -10,6 +10,7 @@ import { AppService } from './app.service';
 import { validate } from './config/env.validation';
 import { JwtStrategy } from './common/guards/jwt.strategy';
 import { AccountsModule } from './accounts/accounts.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { AccountsModule } from './accounts/accounts.module';
       }),
     }),
     AccountsModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService, JwtStrategy],
